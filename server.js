@@ -4,24 +4,28 @@ const mongoose = require('mongoose');
 const path = require('path');
 const nodemailer = require('nodemailer');
 const crypto = require('crypto');
-
 const app = express();
 const PORT = process.env.PORT || 3000;
-
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+let isConnected = false;
+
 const connectDB = async () => {
+  if (isConnected) return;
   if (!process.env.MONGODB_URI) return;
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
+    await mongoose.connect(process.env.MONGODB_URI, {
+      serverSelectionTimeoutMS: 5000,
+      bufferCommands: false,
+    });
+    isConnected = true;
     console.log('✅ MongoDB bağlantısı başarılı.');
   } catch (error) {
     console.error('❌ MongoDB bağlantı hatası:', error.message);
   }
 };
-connectDB();
 
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
@@ -30,7 +34,6 @@ const userSchema = new mongoose.Schema({
   verified: { type: Boolean, default: false },
   verificationToken: { type: String }
 }, { timestamps: true });
-
 const User = mongoose.models.User || mongoose.model('User', userSchema);
 
 const transporter = nodemailer.createTransport({
@@ -39,6 +42,7 @@ const transporter = nodemailer.createTransport({
 });
 
 app.post('/api/register', async (req, res) => {
+  await connectDB();
   try {
     const { name, email, password } = req.body;
     if (await User.findOne({ email })) return res.status(400).json({ message: 'Bu e-posta zaten kayıtlı.' });
@@ -46,7 +50,6 @@ app.post('/api/register', async (req, res) => {
     const token = crypto.randomBytes(32).toString('hex');
     const newUser = new User({ name, email, password, verificationToken: token });
     await newUser.save();
-
     const verifyUrl = `${req.protocol}://${req.get('host')}/#verify=${token}&email=${email}`;
     const mailOptions = {
       from: `"LexTrack" <${process.env.EMAIL_USER}>`,
@@ -54,7 +57,6 @@ app.post('/api/register', async (req, res) => {
       subject: 'LexTrack - Hesabınızı Doğrulayın',
       html: `<h2>Hoş Geldiniz!</h2><p>Hesabınızı onaylamak için <a href="${verifyUrl}">buraya tıklayın</a>.</p>`
     };
-
     if (process.env.EMAIL_USER && process.env.EMAIL_USER !== 'seninmailin@gmail.com') {
       await transporter.sendMail(mailOptions);
     } else {
@@ -68,6 +70,7 @@ app.post('/api/register', async (req, res) => {
 });
 
 app.post('/api/login', async (req, res) => {
+  await connectDB();
   try {
     const { email, password } = req.body;
     const user = await User.findOne({ email, password });
@@ -80,6 +83,7 @@ app.post('/api/login', async (req, res) => {
 });
 
 app.post('/api/verify', async (req, res) => {
+  await connectDB();
   try {
     const { email, token } = req.body;
     const user = await User.findOne({ email, verificationToken: token });
