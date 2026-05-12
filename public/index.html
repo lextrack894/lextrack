@@ -34,11 +34,17 @@
         </div>
         <div class="login-field">
           <label for="loginPassword">Şifre</label>
-          <input class="login-input" type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password">
+          <div class="password-wrap">
+            <input class="login-input" type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password">
+            <button type="button" class="pwd-toggle" data-target="loginPassword" aria-label="Şifreyi göster/gizle">👁</button>
+          </div>
         </div>
-        <div class="login-consent">
-          <input type="checkbox" id="rememberMe">
-          <span>Beni hatırla</span>
+        <div class="login-extras">
+          <label class="login-consent" style="margin: 0;">
+            <input type="checkbox" id="rememberMe">
+            <span>Beni hatırla</span>
+          </label>
+          <button type="button" class="forgot-link" onclick="switchTab('forgot')">Şifremi unuttum?</button>
         </div>
         <button class="login-btn" type="button" onclick="doLogin()">Giriş Yap</button>
       </div>
@@ -57,11 +63,17 @@
         </div>
         <div class="login-field">
           <label for="regPassword">Şifre</label>
-          <input class="login-input" type="password" id="regPassword" placeholder="En az 8 karakter" autocomplete="new-password">
+          <div class="password-wrap">
+            <input class="login-input" type="password" id="regPassword" placeholder="En az 8 karakter" autocomplete="new-password">
+            <button type="button" class="pwd-toggle" data-target="regPassword" aria-label="Şifreyi göster/gizle">👁</button>
+          </div>
         </div>
         <div class="login-field">
           <label for="regPasswordConfirm">Şifre Tekrar</label>
-          <input class="login-input" type="password" id="regPasswordConfirm" placeholder="Şifreyi tekrar girin" autocomplete="new-password">
+          <div class="password-wrap">
+            <input class="login-input" type="password" id="regPasswordConfirm" placeholder="Şifreyi tekrar girin" autocomplete="new-password">
+            <button type="button" class="pwd-toggle" data-target="regPasswordConfirm" aria-label="Şifreyi göster/gizle">👁</button>
+          </div>
         </div>
         <div class="login-legal">
           <details>
@@ -109,6 +121,43 @@
         <button class="verification-link-btn" type="button" id="verifyNowBtn" style="display:none;">Bu Cihazda Hemen Doğrula</button>
         <p class="login-hint">Not: Bu yerel HTML sürümünde gerçek otomatik e-posta gönderimi yoktur. Onun yerine mail taslağı açılır ve doğrulama bağlantısı üretilir.</p>
       </div>
+
+      <!-- ŞİFREMİ UNUTTUM VIEW -->
+      <div class="login-view" id="viewForgot">
+        <p class="login-sub">E-posta adresini gir, sana şifre sıfırlama bağlantısı gönderelim.</p>
+        <div class="login-error" id="forgotError"></div>
+        <div class="login-success" id="forgotSuccess"></div>
+        <div class="login-field">
+          <label for="forgotEmail">E-posta Adresi</label>
+          <input class="login-input" type="email" id="forgotEmail" placeholder="ornek@email.com" autocomplete="email">
+        </div>
+        <button class="login-btn" type="button" onclick="doForgotPassword()">Sıfırlama Bağlantısı Gönder</button>
+        <button type="button" class="login-back-link" onclick="switchTab('login')">← Giriş ekranına dön</button>
+      </div>
+
+      <!-- ŞİFRE SIFIRLAMA VIEW (mail linkinden gelen) -->
+      <div class="login-view" id="viewReset">
+        <p class="login-sub">Yeni şifreni belirle.</p>
+        <div class="login-error" id="resetError"></div>
+        <div class="login-success" id="resetSuccess"></div>
+        <div class="login-field">
+          <label for="resetNewPassword">Yeni Şifre</label>
+          <div class="password-wrap">
+            <input class="login-input" type="password" id="resetNewPassword" placeholder="En az 8 karakter" autocomplete="new-password">
+            <button type="button" class="pwd-toggle" data-target="resetNewPassword" aria-label="Şifreyi göster/gizle">👁</button>
+          </div>
+        </div>
+        <div class="login-field">
+          <label for="resetConfirmPassword">Yeni Şifre Tekrar</label>
+          <div class="password-wrap">
+            <input class="login-input" type="password" id="resetConfirmPassword" placeholder="Şifreyi tekrar girin" autocomplete="new-password">
+            <button type="button" class="pwd-toggle" data-target="resetConfirmPassword" aria-label="Şifreyi göster/gizle">👁</button>
+          </div>
+        </div>
+        <button class="login-btn" type="button" onclick="doResetPassword()">Şifreyi Güncelle</button>
+        <button type="button" class="login-back-link" onclick="switchTab('login')">← Giriş ekranına dön</button>
+      </div>
+
     </div>
   </div>
 
@@ -270,6 +319,43 @@
         rows="1"
       ></textarea>
       <button class="ai-send-btn" id="aiSend">➤</button>
+    </div>
+  </div>
+
+
+  <!-- ŞİFRE DEĞİŞTİR MODAL (giriş yapmış kullanıcı için) -->
+  <div class="pwd-modal-overlay" id="changePwdModal">
+    <div class="pwd-modal">
+      <button type="button" class="pwd-modal-close" id="changePwdClose" aria-label="Kapat">✕</button>
+      <h3>Şifremi Değiştir</h3>
+      <p class="pwd-modal-sub">Önce mevcut şifreni doğrula, ardından yeni şifreni belirle.</p>
+      <div class="pwd-modal-msg error" id="changePwdError"></div>
+      <div class="pwd-modal-msg success" id="changePwdSuccess"></div>
+      <div class="pwd-field">
+        <label for="oldPassword">Mevcut Şifre</label>
+        <div class="pwd-input-wrap">
+          <input class="pwd-input" type="password" id="oldPassword" autocomplete="current-password">
+          <button type="button" class="pwd-toggle" data-target="oldPassword" aria-label="Şifreyi göster/gizle">👁</button>
+        </div>
+      </div>
+      <div class="pwd-field">
+        <label for="newPassword">Yeni Şifre</label>
+        <div class="pwd-input-wrap">
+          <input class="pwd-input" type="password" id="newPassword" placeholder="En az 8 karakter" autocomplete="new-password">
+          <button type="button" class="pwd-toggle" data-target="newPassword" aria-label="Şifreyi göster/gizle">👁</button>
+        </div>
+      </div>
+      <div class="pwd-field">
+        <label for="newPasswordConfirm">Yeni Şifre Tekrar</label>
+        <div class="pwd-input-wrap">
+          <input class="pwd-input" type="password" id="newPasswordConfirm" placeholder="Şifreyi tekrar girin" autocomplete="new-password">
+          <button type="button" class="pwd-toggle" data-target="newPasswordConfirm" aria-label="Şifreyi göster/gizle">👁</button>
+        </div>
+      </div>
+      <div class="pwd-modal-actions">
+        <button type="button" class="pwd-btn pwd-btn-secondary" id="changePwdCancel">Vazgeç</button>
+        <button type="button" class="pwd-btn pwd-btn-primary" id="changePwdSubmit">Şifreyi Güncelle</button>
+      </div>
     </div>
   </div>
 

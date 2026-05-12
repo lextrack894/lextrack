@@ -331,46 +331,100 @@
     margin-top: 14px;
   }
 
+  /* User badge — koyu nav'da görünür profile butonu */
   .user-badge {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-left: 4px;
+    margin-left: 8px;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.15);
+    border-radius: 6px;
+    padding: 4px 10px 4px 4px;
+    cursor: pointer;
+    transition: all .15s;
   }
-
+  .user-badge:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.25); }
   .user-badge-avatar {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, var(--blue), var(--green));
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+    background: var(--accent);
     display: grid;
     place-items: center;
-    color: #fff;
-    font-weight: 800;
+    color: #f5f3eb;
+    font-family: var(--serif);
+    font-style: italic;
+    font-weight: 500;
     font-size: 12px;
+    letter-spacing: -.02em;
   }
-
   .user-badge-name {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--muted);
-    max-width: 120px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--dark-text);
+    max-width: 140px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
-  .user-badge-btn {
-    background: rgba(220,60,60,0.07);
-    border: 1px solid rgba(220,60,60,0.16);
-    border-radius: 999px;
-    padding: 7px 12px;
-    font: inherit;
-    font-size: 11px;
-    font-weight: 800;
-    color: #c0392b;
-    cursor: pointer;
+  .user-badge-caret {
+    color: var(--dark-text-dim);
+    font-size: 10px;
+    margin-left: 2px;
   }
+  /* Dropdown menüsü */
+  .user-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    background: var(--surface-strong);
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    min-width: 220px;
+    box-shadow: 0 18px 40px rgba(15,16,18,.18);
+    display: none;
+    z-index: 200;
+    overflow: hidden;
+  }
+  .user-menu.open { display: block; }
+  .user-menu-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg-soft);
+  }
+  .user-menu-header .name {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 14px;
+    color: var(--text);
+  }
+  .user-menu-header .email {
+    font-size: 11.5px;
+    color: var(--muted-soft);
+    margin-top: 2px;
+    word-break: break-all;
+  }
+  .user-menu-item {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    padding: 11px 16px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background .12s;
+  }
+  .user-menu-item:hover { background: var(--bg-soft); }
+  .user-menu-item.logout { color: #c0392b; border-top: 1px solid var(--line); }
+  .user-menu-item.logout:hover { background: rgba(192, 57, 43, 0.06); }
+  .user-menu-item .ico { font-size: 14px; opacity: .7; }
 
   .shell {
     position: relative;
@@ -593,25 +647,40 @@
     margin-top: 6px;
   }
 
-  .hero-panel h3 {
-    font-size: 15px;
-    margin-bottom: 14px;
-    color: rgba(255, 255, 255, 0.92);
+  /* Hero panel — yeşil tonda, beyaz değil */
+  .hero-panel {
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-soft-border);
   }
-
+  .hero-panel h3 {
+    font-size: 14px;
+    margin-bottom: 14px;
+    color: var(--accent);
+    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+  }
   .hero-panel ul {
     list-style: none;
     display: grid;
     gap: 10px;
   }
-
   .hero-panel li {
-    padding: 11px 12px;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.08);
+    padding: 11px 14px;
+    border-radius: 4px;
+    background: var(--surface-strong);
+    border: 1px solid var(--accent-soft-border);
     font-size: 13px;
     line-height: 1.6;
-    color: rgba(255, 255, 255, 0.82);
+    color: var(--text);
+  }
+  .hero-panel li::before {
+    content: "—";
+    color: var(--accent);
+    margin-right: 8px;
+    font-family: var(--serif);
+    font-weight: 600;
   }
 
   .toolbar {
@@ -1460,3 +1529,174 @@
 
   @keyframes ltkFadeIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes ltkSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+
+  /* ============ Şifre Göster Toggle ============ */
+  .password-wrap {
+    position: relative;
+  }
+  .password-wrap .login-input { padding-right: 44px; }
+  .pwd-toggle {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 6px 8px;
+    color: rgba(255,255,255,0.55);
+    font-size: 16px;
+    line-height: 1;
+    border-radius: 4px;
+    transition: color .15s, background .15s;
+  }
+  .pwd-toggle:hover { color: #fff; background: rgba(255,255,255,0.08); }
+
+  /* ============ Şifremi Unuttum Linki ============ */
+  .login-extras {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 6px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .forgot-link {
+    background: transparent;
+    border: none;
+    color: rgba(255,255,255,0.65);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    text-decoration: underline;
+    padding: 0;
+  }
+  .forgot-link:hover { color: #fff; }
+  .login-back-link {
+    background: transparent;
+    border: none;
+    color: rgba(255,255,255,0.65);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    margin-top: 12px;
+    padding: 6px 0;
+    text-decoration: underline;
+  }
+  .login-back-link:hover { color: #fff; }
+
+  /* ============ Şifre Değiştir Modal ============ */
+  .pwd-modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(15,16,18,.6);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center; justify-content: center;
+    padding: 20px;
+    z-index: 9500;
+  }
+  .pwd-modal-overlay.active { display: flex; }
+  .pwd-modal {
+    background: var(--surface-strong);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    max-width: 440px;
+    width: 100%;
+    padding: 32px;
+    position: relative;
+    box-shadow: 0 30px 60px -20px rgba(15,16,18,.4);
+  }
+  .pwd-modal-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 30px;
+    height: 30px;
+    background: transparent;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .pwd-modal-close:hover { color: var(--text); }
+  .pwd-modal h3 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 22px;
+    color: var(--text);
+    margin-bottom: 6px;
+    letter-spacing: -.01em;
+  }
+  .pwd-modal-sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 22px;
+    line-height: 1.55;
+  }
+  .pwd-field { margin-bottom: 14px; }
+  .pwd-field label {
+    display: block;
+    font-size: 10.5px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted-soft);
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+  .pwd-input-wrap { position: relative; }
+  .pwd-input {
+    width: 100%;
+    padding: 11px 44px 11px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+  }
+  .pwd-input:focus { border-color: var(--accent); }
+  .pwd-input-wrap .pwd-toggle {
+    color: var(--muted);
+  }
+  .pwd-input-wrap .pwd-toggle:hover {
+    color: var(--text);
+    background: var(--bg-soft);
+  }
+  .pwd-modal-msg {
+    display: none;
+    padding: 10px 12px;
+    border-radius: 4px;
+    margin-bottom: 14px;
+    font-size: 13px;
+  }
+  .pwd-modal-msg.show { display: block; }
+  .pwd-modal-msg.error { background: rgba(192,57,43,.08); color: #a02d20; border: 1px solid rgba(192,57,43,.18); }
+  .pwd-modal-msg.success { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-soft-border); }
+  .pwd-modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .pwd-btn {
+    padding: 11px 18px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all .15s;
+  }
+  .pwd-btn-primary {
+    background: var(--accent);
+    color: #f5f3eb;
+    border-color: var(--accent);
+    flex: 1;
+  }
+  .pwd-btn-primary:hover { background: var(--accent-2); border-color: var(--accent-2); }
+  .pwd-btn-secondary {
+    background: transparent;
+    color: var(--muted);
+    border-color: var(--line-strong);
+  }
+  .pwd-btn-secondary:hover { background: var(--bg-soft); color: var(--text); }

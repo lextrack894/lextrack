@@ -918,8 +918,18 @@ function switchTab(tab) {
     el.classList.remove('show');
     el.textContent = '';
   });
-  document.getElementById(tab === 'login' ? 'tabLogin' : 'tabRegister').classList.add('active');
-  document.getElementById(tab === 'login' ? 'viewLogin' : 'viewRegister').classList.add('active');
+  // 'forgot' veya 'reset' için sekme yok, sadece view göster
+  if (tab === 'login') {
+    document.getElementById('tabLogin')?.classList.add('active');
+    document.getElementById('viewLogin')?.classList.add('active');
+  } else if (tab === 'register') {
+    document.getElementById('tabRegister')?.classList.add('active');
+    document.getElementById('viewRegister')?.classList.add('active');
+  } else if (tab === 'forgot') {
+    document.getElementById('viewForgot')?.classList.add('active');
+  } else if (tab === 'reset') {
+    document.getElementById('viewReset')?.classList.add('active');
+  }
 }
 
 function showOverlay() {
@@ -938,11 +948,38 @@ function addUserBadge(user) {
   const badge = document.createElement('div');
   badge.id = 'userBadge';
   badge.className = 'user-badge';
+  badge.setAttribute('role', 'button');
+  badge.setAttribute('tabindex', '0');
   const initials = (user.name || user.email).split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
-  badge.innerHTML = `<div class="user-badge-avatar">${initials}</div>
-    <span class="user-badge-name">${user.name || user.email}</span>
-    <button class="user-badge-btn" type="button" onclick="doLogout()">Çıkış</button>`;
+  const displayName = user.name || user.email;
+  badge.innerHTML = `
+    <div class="user-badge-avatar">${initials}</div>
+    <span class="user-badge-name">${displayName}</span>
+    <span class="user-badge-caret">▾</span>
+    <div class="user-menu" id="userMenu" role="menu">
+      <div class="user-menu-header">
+        <div class="name">${displayName}</div>
+        <div class="email">${user.email || ''}</div>
+      </div>
+      <button class="user-menu-item" type="button" onclick="openChangePasswordModal(); event.stopPropagation();">
+        <span class="ico">🔑</span> Şifremi Değiştir
+      </button>
+      <button class="user-menu-item logout" type="button" onclick="doLogout(); event.stopPropagation();">
+        <span class="ico">⎋</span> Çıkış Yap
+      </button>
+    </div>
+  `;
   topnav.appendChild(badge);
+
+  // Dropdown toggle
+  const menu = badge.querySelector('#userMenu');
+  badge.addEventListener('click', (e) => {
+    if (e.target.closest('.user-menu')) return;
+    menu.classList.toggle('open');
+  });
+  document.addEventListener('click', (e) => {
+    if (!badge.contains(e.target)) menu.classList.remove('open');
+  });
 }
 
 async function doLogin() {
@@ -1063,12 +1100,212 @@ function doLogout() {
   switchTab('login');
 }
 
+// ============ Şifre göster/gizle ============
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.pwd-toggle');
+  if (!btn) return;
+  e.preventDefault();
+  const targetId = btn.dataset.target;
+  const input = document.getElementById(targetId);
+  if (!input) return;
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.textContent = '🙈';
+  } else {
+    input.type = 'password';
+    btn.textContent = '👁';
+  }
+});
+
+// ============ Şifremi Unuttum ============
+async function doForgotPassword() {
+  const email = normalizeEmail(document.getElementById('forgotEmail').value);
+  const errEl = document.getElementById('forgotError');
+  const sucEl = document.getElementById('forgotSuccess');
+  errEl.classList.remove('show'); errEl.textContent = '';
+  sucEl.classList.remove('show'); sucEl.textContent = '';
+  if (!email) {
+    errEl.textContent = 'Lütfen e-posta adresinizi girin.';
+    errEl.classList.add('show'); return;
+  }
+  const btn = document.querySelector('#viewForgot .login-btn');
+  const orig = btn.textContent;
+  btn.textContent = 'Gönderiliyor...'; btn.disabled = true;
+  try {
+    const r = await fetch('/api/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      errEl.textContent = d.message || 'İşlem başarısız.';
+      errEl.classList.add('show');
+    } else {
+      sucEl.textContent = 'Eğer bu e-posta sistemde kayıtlıysa, sıfırlama bağlantısı gönderildi. E-postanızı kontrol edin.';
+      sucEl.classList.add('show');
+      document.getElementById('forgotEmail').value = '';
+    }
+  } catch (err) {
+    errEl.textContent = 'Sunucuya bağlanılamadı: ' + err.message;
+    errEl.classList.add('show');
+  } finally {
+    btn.textContent = orig; btn.disabled = false;
+  }
+}
+
+// ============ Şifre Sıfırlama (email linkinden gelen) ============
+let _resetTokenContext = null;
+
+async function doResetPassword() {
+  const newPwd = document.getElementById('resetNewPassword').value;
+  const confirm = document.getElementById('resetConfirmPassword').value;
+  const errEl = document.getElementById('resetError');
+  const sucEl = document.getElementById('resetSuccess');
+  errEl.classList.remove('show'); errEl.textContent = '';
+  sucEl.classList.remove('show'); sucEl.textContent = '';
+  if (!_resetTokenContext) {
+    errEl.textContent = 'Geçersiz sıfırlama bağlantısı.';
+    errEl.classList.add('show'); return;
+  }
+  if (newPwd.length < 8) {
+    errEl.textContent = 'Şifre en az 8 karakter olmalıdır.';
+    errEl.classList.add('show'); return;
+  }
+  if (newPwd !== confirm) {
+    errEl.textContent = 'Şifreler eşleşmiyor.';
+    errEl.classList.add('show'); return;
+  }
+  const btn = document.querySelector('#viewReset .login-btn');
+  const orig = btn.textContent;
+  btn.textContent = 'Güncelleniyor...'; btn.disabled = true;
+  try {
+    const r = await fetch('/api/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: _resetTokenContext.email, token: _resetTokenContext.token, newPassword: newPwd })
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      errEl.textContent = d.message || 'İşlem başarısız.';
+      errEl.classList.add('show');
+    } else {
+      sucEl.textContent = 'Şifreniz güncellendi! Giriş ekranına yönlendiriliyorsunuz...';
+      sucEl.classList.add('show');
+      _resetTokenContext = null;
+      setTimeout(() => {
+        history.replaceState(null, '', location.pathname + location.search);
+        switchTab('login');
+      }, 2000);
+    }
+  } catch (err) {
+    errEl.textContent = 'Sunucuya bağlanılamadı: ' + err.message;
+    errEl.classList.add('show');
+  } finally {
+    btn.textContent = orig; btn.disabled = false;
+  }
+}
+
+// ============ Şifre Değiştir Modal (giriş yapmış kullanıcı) ============
+function openChangePasswordModal() {
+  document.getElementById('userMenu')?.classList.remove('open');
+  ['oldPassword','newPassword','newPasswordConfirm'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.value = ''; el.type = 'password'; }
+  });
+  document.getElementById('changePwdError').classList.remove('show');
+  document.getElementById('changePwdSuccess').classList.remove('show');
+  document.getElementById('changePwdModal').classList.add('active');
+}
+
+function closeChangePasswordModal() {
+  document.getElementById('changePwdModal').classList.remove('active');
+}
+
+async function doChangePassword() {
+  const session = getSession();
+  if (!session) {
+    document.getElementById('changePwdError').textContent = 'Önce giriş yapmalısınız.';
+    document.getElementById('changePwdError').classList.add('show');
+    return;
+  }
+  const oldPwd = document.getElementById('oldPassword').value;
+  const newPwd = document.getElementById('newPassword').value;
+  const confirm = document.getElementById('newPasswordConfirm').value;
+  const errEl = document.getElementById('changePwdError');
+  const sucEl = document.getElementById('changePwdSuccess');
+  errEl.classList.remove('show'); errEl.textContent = '';
+  sucEl.classList.remove('show'); sucEl.textContent = '';
+  if (!oldPwd || !newPwd || !confirm) {
+    errEl.textContent = 'Lütfen tüm alanları doldurun.';
+    errEl.classList.add('show'); return;
+  }
+  if (newPwd.length < 8) {
+    errEl.textContent = 'Yeni şifre en az 8 karakter olmalıdır.';
+    errEl.classList.add('show'); return;
+  }
+  if (newPwd !== confirm) {
+    errEl.textContent = 'Yeni şifreler eşleşmiyor.';
+    errEl.classList.add('show'); return;
+  }
+  if (oldPwd === newPwd) {
+    errEl.textContent = 'Yeni şifre eskisinden farklı olmalıdır.';
+    errEl.classList.add('show'); return;
+  }
+  const btn = document.getElementById('changePwdSubmit');
+  const orig = btn.textContent;
+  btn.textContent = 'Güncelleniyor...'; btn.disabled = true;
+  try {
+    const r = await fetch('/api/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: session.email, oldPassword: oldPwd, newPassword: newPwd })
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      errEl.textContent = d.message || 'İşlem başarısız.';
+      errEl.classList.add('show');
+    } else {
+      sucEl.textContent = 'Şifreniz başarıyla güncellendi.';
+      sucEl.classList.add('show');
+      ['oldPassword','newPassword','newPasswordConfirm'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.value = '';
+      });
+      setTimeout(closeChangePasswordModal, 1500);
+    }
+  } catch (err) {
+    errEl.textContent = 'Sunucuya bağlanılamadı: ' + err.message;
+    errEl.classList.add('show');
+  } finally {
+    btn.textContent = orig; btn.disabled = false;
+  }
+}
+
+// Change password modal event listeners
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('changePwdClose')?.addEventListener('click', closeChangePasswordModal);
+  document.getElementById('changePwdCancel')?.addEventListener('click', closeChangePasswordModal);
+  document.getElementById('changePwdSubmit')?.addEventListener('click', doChangePassword);
+  document.getElementById('changePwdModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'changePwdModal') closeChangePasswordModal();
+  });
+});
+
 async function applyVerificationFromHash() {
   const hash = location.hash.replace(/^#/, '');
   const params = new URLSearchParams(hash);
+  const resetToken = params.get('reset');
   const token = params.get('verify');
   const email = params.get('email');
-  
+
+  // ŞİFRE SIFIRLAMA: ?reset=TOKEN&email=...
+  if (resetToken && email) {
+    _resetTokenContext = { token: resetToken, email };
+    showOverlay();
+    switchTab('reset');
+    return;
+  }
+
   if (!token || !email) return;
 
   try {
