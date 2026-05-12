@@ -18,7 +18,6 @@ const connectDB = async () => {
   try {
     await mongoose.connect(process.env.MONGODB_URI, {
       serverSelectionTimeoutMS: 5000,
-      bufferCommands: false,
     });
     isConnected = true;
     console.log('✅ MongoDB bağlantısı başarılı.');
