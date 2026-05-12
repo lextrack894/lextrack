@@ -1128,26 +1128,39 @@ async function doForgotPassword() {
     errEl.textContent = 'Lütfen e-posta adresinizi girin.';
     errEl.classList.add('show'); return;
   }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errEl.textContent = 'Geçerli bir e-posta adresi girin.';
+    errEl.classList.add('show'); return;
+  }
   const btn = document.querySelector('#viewForgot .login-btn');
   const orig = btn.textContent;
   btn.textContent = 'Gönderiliyor...'; btn.disabled = true;
   try {
-    const r = await fetch('/api/forgot-password', {
+    const response = await fetch('/api/forgot-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email })
+      body: JSON.stringify({ email: email })
     });
-    const d = await r.json();
-    if (!r.ok) {
-      errEl.textContent = d.message || 'İşlem başarısız.';
+    const ct = response.headers.get('content-type') || '';
+    let data = {};
+    if (ct.includes('application/json')) {
+      data = await response.json();
+    } else {
+      const text = await response.text();
+      console.error('Non-JSON response from /api/forgot-password:', response.status, text.slice(0,200));
+      throw new Error('Sunucu beklenmedik yanıt verdi (' + response.status + '). server.js dosyası deploy edilmemiş olabilir.');
+    }
+    if (!response.ok) {
+      errEl.textContent = data.message || ('Hata kodu: ' + response.status);
       errEl.classList.add('show');
     } else {
-      sucEl.textContent = 'Eğer bu e-posta sistemde kayıtlıysa, sıfırlama bağlantısı gönderildi. E-postanızı kontrol edin.';
+      sucEl.textContent = 'Eğer bu e-posta kayıtlıysa, sıfırlama bağlantısı gönderildi.';
       sucEl.classList.add('show');
       document.getElementById('forgotEmail').value = '';
     }
   } catch (err) {
-    errEl.textContent = 'Sunucuya bağlanılamadı: ' + err.message;
+    console.error('Forgot password error:', err);
+    errEl.textContent = 'Sunucu hatası: ' + (err.message || String(err));
     errEl.classList.add('show');
   } finally {
     btn.textContent = orig; btn.disabled = false;

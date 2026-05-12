@@ -439,15 +439,13 @@
     z-index: 100;
     background: var(--dark);
     border-bottom: 1px solid var(--accent);
-    padding: 16px 24px;
+    padding: 14px 28px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 18px;
     border-radius: 0;
-    margin: 0 -100vw;
-    padding-left: max(24px, calc((100vw - 1180px) / 2));
-    padding-right: max(24px, calc((100vw - 1180px) / 2));
+    margin: -24px -28px 24px;
   }
 
   .brand {
@@ -1058,8 +1056,8 @@
 
   @media (max-width: 860px) {
     .shell { padding: 18px 16px 46px; }
-    .topbar { top: 10px; border-radius: 18px; }
-    .hero { padding: 24px; border-radius: 26px; }
+    .topbar { top: 0; margin: -18px -16px 18px; padding: 12px 18px; flex-wrap: wrap; }
+    .hero { padding: 24px 0; }
     .main-head,
     .sub-grid,
     .tools-grid { padding: 18px; }
