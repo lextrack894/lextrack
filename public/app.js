@@ -1,3 +1,95 @@
+  // ============================================================
+  // Modal için alt kategori bazlı içerik (amaç, kullanım, hedef kitle)
+  // ============================================================
+  const SECTION_META = {
+    'case-law': {
+      purpose: "Mahkeme kararlarına, içtihatlara ve karar analizine erişim sağlar.",
+      useCases: ["Bir konuda emsal karar veya benzer dava ararken","Yargıtay/Danıştay kararlarının metnine ve gerekçesine ulaşmak için","Bir kararın güncelliği, etkisi veya benzer kararlarla karşılaştırması için"],
+      audience: "Avukatlar, stajyerler, hukuk öğrencileri ve karar analizi yapan akademisyenler"
+    },
+    'source-finding': {
+      purpose: "Akademik makale, mevzuat, kanun metni ve hukuki kaynaklara erişim sağlar.",
+      useCases: ["Bir konuda akademik makale, tez veya kitap kaynağı ararken","Mevzuatın güncel ve eski metnini, değişiklik tarihçesini incelerken","Uluslararası antlaşma, AB mevzuatı veya karşılaştırmalı hukuk kaynağı bulurken"],
+      audience: "Öğrenciler, akademisyenler, makale yazarları ve karşılaştırmalı hukuk araştırmacıları"
+    },
+    'legal-writing': {
+      purpose: "Hukuki metin yazımına — dilekçe, sözleşme, hukuki görüş — destek olur.",
+      useCases: ["Sözleşme taslağı hazırlarken veya mevcut taslakta madde önerisi alırken","Dilekçe veya hukuki görüş yazımında dil ve yapıyı iyileştirirken","Standart sözleşmeleri politikalara göre incelerken (review)"],
+      audience: "Avukatlar, in-house hukuk ekipleri ve sözleşme yöneten profesyoneller"
+    },
+    'summary-analysis': {
+      purpose: "Uzun metinleri, kararları veya sözleşmeleri özetler ve hızlı analiz sunar.",
+      useCases: ["Uzun bir kararın veya dosyanın özetini hızlıca çıkarırken","Akademik bir makalenin temel argümanını anlamak için","Toplu doküman havuzundan önemli noktaları çekerken (due diligence)"],
+      audience: "Stajyerler, avukatlar, akademisyenler ve yoğun belge inceleyenler"
+    },
+    'question-generation': {
+      purpose: "Ders notu veya kaynaktan AI ile sınav sorusu, quiz ve testler üretir.",
+      useCases: ["Sınav öncesi notlarından otomatik test çıkarmak için","Bir konuyu anlayıp anlamadığını ölçen sorular oluştururken","Çalışma grubu için interaktif quiz hazırlarken"],
+      audience: "Hukuk öğrencileri, sınav hazırlığı yapanlar ve eğitimciler"
+    },
+    'exam-prep': {
+      purpose: "Sınav (final, KPSS, baro, bar exam) için pratik soru ve hazırlık sunar.",
+      useCases: ["Final, vize veya KPSS-Adli Yargı için bol pratik yaparken","Çoktan seçmeli soru havuzlarıyla zayıf konuları belirlerken","Hukuk fakültesi sınav formatını simüle ederken"],
+      audience: "Hukuk fakültesi öğrencileri, baro/bar exam adayları, stajyer avukatlar"
+    },
+    'concept-tools': {
+      purpose: "Karmaşık hukuki kavramları basitleştirir, görselleştirir veya açıklar.",
+      useCases: ["Bir hukuki kavramı veya kurumu sade dille öğrenirken","Bir kararın veya makalenin temel mantığını anlamak için","Aralıklı tekrar (spaced repetition) ile uzun vadeli ezber yaparken"],
+      audience: "Hukuka yeni başlayanlar, kavramlarda zorlananlar, görsel öğrenenler"
+    },
+    'note-taking': {
+      purpose: "Ders, dava, proje ve kişisel çalışma için not alma ve düzenleme imkânı sunar.",
+      useCases: ["Ders veya dava notlarını dijital olarak organize ederken","Notlar arasında bağlantı kurarak kavram haritası oluşturmak için","Stajyer veya ekip içi paylaşımlı not arşivi tutarken"],
+      audience: "Öğrenciler, stajyerler, avukatlar ve düzenli not tutmak isteyen herkes"
+    },
+    'file-management': {
+      purpose: "PDF, doküman, makale ve dosyaları toplar, etiketler ve atıf yönetimini kolaylaştırır.",
+      useCases: ["Akademik makale ve kaynakları kütüphane olarak yönetirken","PDF üzerinde vurgu, not ve özet alırken","Word/Docs'a otomatik kaynakça eklerken (OSCOLA, APA vb.)"],
+      audience: "Akademisyenler, lisansüstü öğrenciler, tez yazanlar, makale yazarları"
+    },
+    'time-management': {
+      purpose: "Görev, zaman ve dava takibini organize eder, verimlilik akışı kurar.",
+      useCases: ["Çoklu dosya ve duruşma takvimini takip ederken","Pomodoro veya odak teknikleriyle çalışırken","Ekip içinde görev dağılımı ve süre yönetimi yaparken"],
+      audience: "Avukatlar, stajyerler, hukuk büroları ve sınava çalışan öğrenciler"
+    },
+    'cv-tools': {
+      purpose: "CV, özgeçmiş, kapak yazısı ve başvuru materyali hazırlanmasını kolaylaştırır.",
+      useCases: ["Hukuk firması/şirket avukatlığı pozisyonu için CV hazırlarken","Kapak mektubu (motivation letter) yazımına destek alırken","Profili profesyonel görünümlü hale getirmek için"],
+      audience: "Mezun olmak üzere olan öğrenciler, staj başvurusu yapanlar, kariyer değiştirenler"
+    },
+    'internship-jobs': {
+      purpose: "Staj ve iş ilanlarına, kariyer fırsatlarına erişim sağlar.",
+      useCases: ["Avukatlık stajı veya hukuk şirketinde iş ararken","Yurt dışı staj ve yüksek lisans fırsatlarını incelerken","Profesyonel network kurarken ve mentor ararken"],
+      audience: "Hukuk öğrencileri, yeni mezunlar, kariyer geçişi yapanlar"
+    },
+    'moot-tools': {
+      purpose: "Moot court yarışmaları için problem, kaynak ve hazırlık materyali sunar.",
+      useCases: ["Jessup, Vis Moot gibi uluslararası moot'larda problem ve kurallara erişirken","Geçmiş yıl memorandum, oral round ve hazırlık kaynaklarına bakarken","Moot timinde araştırma ve argüman geliştirirken"],
+      audience: "Moot court takımlarındaki öğrenciler, koçlar ve uluslararası hukuk öğrencileri"
+    }
+  };
+
+  const TAG_NOTE_MAP = {
+    'TR': 'Türk hukuku odaklı',
+    'US': 'ABD odaklı',
+    'EU': 'AB / UK odaklı',
+    'AI': 'Yapay zeka destekli',
+    'Akademik': 'Akademik kullanıma uygun',
+    'Pratik': 'Günlük pratiğe uygun',
+    'Moot': 'Moot court için',
+    'Yargıtay': 'Yargıtay odaklı',
+    'AYM': 'AYM kararları'
+  };
+
+  function htmlEscape(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function toolIconLabel(name){
+    const parts = String(name).match(/[A-Za-zÇĞİÖŞÜçğıöşü0-9]+/g) || [name];
+    const first = parts[0] || '';
+    if (first.length >= 2) return (first[0] + first[1].toLowerCase()).slice(0, 2);
+    if (parts.length > 1) return (first[0] + parts[1][0]).toUpperCase().slice(0, 2);
+    return first.slice(0, 2);
+  }
+
   const categories = [
     {
       id: 'research',
@@ -348,6 +440,7 @@
   }
 
   function renderLibrary() {
+    mountModal();
     library.innerHTML = categories.map(category => `
       <section class="main-category" id="${category.anchor}" data-category="${category.id}">
         <div class="main-head">
@@ -373,11 +466,10 @@
               </div>
               <div class="tools-grid">
                 ${section.tools.map(tool => `
-                  <a
+                  <button
+                    type="button"
                     class="tool-card"
-                    href="${tool.href}"
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    data-tool-name="${htmlEscape(tool.name)}"
                     data-category="${category.id}"
                     data-subcategory="${section.id}"
                     data-search="${[tool.name, tool.desc, category.title, section.title, tool.tags.join(' ')].join(' ').toLowerCase()}"
@@ -385,14 +477,14 @@
                   >
                     <div class="tool-top">
                       <h4>${tool.name}</h4>
-                      <div class="tool-icon">${cardIcon(tool.tags)}</div>
+                      <div class="tool-icon">${toolIconLabel(tool.name)}</div>
                     </div>
                     <p>${tool.desc}</p>
                     <div class="tool-meta">
                       ${tool.tags.map(tag => `<span class="mini-tag">${tag}</span>`).join('')}
                     </div>
-                    <span class="tool-link">Siteye Git →</span>
-                  </a>
+                    <span class="tool-link">Detayı Gör →</span>
+                  </button>
                 `).join('')}
               </div>
             </article>
@@ -400,7 +492,115 @@
         </div>
       </section>
     `).join('');
+    bindToolCards();
   }
+
+
+
+  // ============ MODAL POPUP — Detay görüntüleme ============
+  function mountModal() {
+    if (document.getElementById('ltkToolModal')) return;
+    const overlay = document.createElement('div');
+    overlay.className = 'ltk-modal-overlay';
+    overlay.id = 'ltkToolModal';
+    overlay.innerHTML = `
+      <div class="ltk-modal" role="dialog" aria-modal="true">
+        <button type="button" class="ltk-modal-close" id="ltkModalClose" aria-label="Kapat">✕</button>
+        <div class="ltk-modal-inner">
+          <div class="ltk-modal-hero">
+            <div class="ltk-icon" id="ltkIcon">Lx</div>
+            <div>
+              <h2 id="ltkTitle">Araç</h2>
+              <div class="ltk-modal-breadcrumb" id="ltkBreadcrumb"></div>
+            </div>
+          </div>
+          <div class="ltk-modal-body">
+            <div class="ltk-tagline" id="ltkTagline"></div>
+            <div class="ltk-block">
+              <div class="ltk-block-title">Amaç</div>
+              <p id="ltkPurpose"></p>
+            </div>
+            <div class="ltk-block">
+              <div class="ltk-block-title">Hangi durumlarda işine yarar?</div>
+              <ul class="ltk-use-cases" id="ltkUseCases"></ul>
+            </div>
+            <div class="ltk-block">
+              <div class="ltk-block-title">Kim için uygun?</div>
+              <p id="ltkAudience"></p>
+              <div class="ltk-audience-notes" id="ltkAudienceNotes"></div>
+            </div>
+            <div class="ltk-block">
+              <div class="ltk-block-title">Alt Kategori Bağlamı</div>
+              <div class="ltk-context" id="ltkContext"></div>
+            </div>
+            <div class="ltk-block">
+              <div class="ltk-block-title">Etiketler</div>
+              <div class="ltk-modal-tags" id="ltkTags"></div>
+            </div>
+            <div class="ltk-modal-actions">
+              <button type="button" class="ltk-btn ltk-btn-secondary" id="ltkCancel">Vazgeç</button>
+              <a class="ltk-btn ltk-btn-primary" id="ltkVisit" href="#" target="_blank" rel="noopener noreferrer">Siteye Git →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    document.getElementById('ltkModalClose').addEventListener('click', closeToolModal);
+    document.getElementById('ltkCancel').addEventListener('click', closeToolModal);
+    overlay.addEventListener('click', e => { if (e.target === overlay) closeToolModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeToolModal(); });
+  }
+
+  function findToolByName(name) {
+    for (const cat of categories) {
+      for (const sec of cat.sections) {
+        const t = sec.tools.find(t => t.name === name);
+        if (t) return { tool: t, category: cat, section: sec };
+      }
+    }
+    return null;
+  }
+
+  function openToolModal(name) {
+    mountModal();
+    const found = findToolByName(name);
+    if (!found) return;
+    const { tool, category, section } = found;
+    const meta = SECTION_META[section.id] || {};
+
+    document.getElementById('ltkIcon').textContent = toolIconLabel(tool.name);
+    document.getElementById('ltkTitle').textContent = tool.name;
+    document.getElementById('ltkBreadcrumb').innerHTML =
+      `<span class="crumb-cat">${htmlEscape(category.title.replace(/^\d+\.\s*Ana Kategori:\s*/, ''))}</span><span class="sep">›</span><span>${htmlEscape(section.title)}</span>`;
+    document.getElementById('ltkTagline').textContent = tool.desc;
+    document.getElementById('ltkPurpose').textContent = meta.purpose || '';
+    document.getElementById('ltkUseCases').innerHTML = (meta.useCases || []).map(u => `<li>${htmlEscape(u)}</li>`).join('');
+    document.getElementById('ltkAudience').textContent = meta.audience || '';
+    document.getElementById('ltkAudienceNotes').innerHTML = tool.tags.map(t => `<span class="note">${htmlEscape(TAG_NOTE_MAP[t] || t)}</span>`).join('');
+    document.getElementById('ltkContext').innerHTML = `<strong>${htmlEscape(section.title)}</strong> — ${htmlEscape(section.description)}`;
+    document.getElementById('ltkTags').innerHTML = tool.tags.map(t => `<span class="mini-tag">${htmlEscape(t)}</span>`).join('');
+    document.getElementById('ltkVisit').href = tool.href;
+
+    document.getElementById('ltkToolModal').classList.add('active');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeToolModal() {
+    const el = document.getElementById('ltkToolModal');
+    if (el) el.classList.remove('active');
+    document.body.style.overflow = '';
+  }
+
+  function bindToolCards() {
+    document.querySelectorAll('.tool-card[data-tool-name]').forEach(card => {
+      if (card.dataset.ltkBound) return;
+      card.dataset.ltkBound = '1';
+      card.addEventListener('click', () => openToolModal(card.dataset.toolName));
+    });
+  }
+
 
   function applyFilters() {
     const term = searchInput.value.trim().toLowerCase();
