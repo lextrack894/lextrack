@@ -184,7 +184,11 @@ app.post('/api/verify', async (req, res) => {
 // tüm doğrulanmış kullanıcılara mailler.
 // Vercel cron tetikler: vercel.json içinde "schedule": "0 9 * * 1" (her Pazartesi 09:00 UTC)
 
-// Notion'dan veri çek
+// Notion'dan veri çek — Kullanıcının gerçek şemasına uyarlı:
+//   Site Adı (title), Aktif (checkbox), Bölüm (relation),
+//   Etiketler (multi_select), Kısa Açıklama (rich_text),
+//   Link (url), Resmi Açıklama (rich_text)
+// Tarih filtresi: Notion'ın otomatik created_time (son 7 gün)
 async function fetchToolsFromNotion() {
   if (!process.env.NOTION_TOKEN || !process.env.NOTION_DATABASE_ID) {
     throw new Error('NOTION_TOKEN ve NOTION_DATABASE_ID env değişkenleri gerekli.');
@@ -193,50 +197,92 @@ async function fetchToolsFromNotion() {
   const notion = new Client({ auth: process.env.NOTION_TOKEN });
 
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const sevenDaysAgoISO = sevenDaysAgo.toISOString().split('T')[0]; // YYYY-MM-DD
 
-  // Notion field isimleri — Notion DB'nde farklıysa env'den özelleştirilebilir
+  // Notion alan isimleri — gerekirse env ile özelleştirilebilir
   const F = {
-    name: process.env.NOTION_FIELD_NAME || 'Name',
-    url: process.env.NOTION_FIELD_URL || 'URL',
-    category: process.env.NOTION_FIELD_CATEGORY || 'Category',
-    tags: process.env.NOTION_FIELD_TAGS || 'Tags',
-    description: process.env.NOTION_FIELD_DESCRIPTION || 'Description',
-    status: process.env.NOTION_FIELD_STATUS || 'Status',
-    approvedDate: process.env.NOTION_FIELD_APPROVED_DATE || 'Approved Date',
-    approvedValue: process.env.NOTION_STATUS_APPROVED || 'Approved'
+    name: process.env.NOTION_FIELD_NAME || 'Site Adı',
+    url: process.env.NOTION_FIELD_URL || 'Link',
+    category: process.env.NOTION_FIELD_CATEGORY || 'Bölüm',
+    tags: process.env.NOTION_FIELD_TAGS || 'Etiketler',
+    shortDesc: process.env.NOTION_FIELD_SHORT_DESC || 'Kısa Açıklama',
+    officialDesc: process.env.NOTION_FIELD_OFFICIAL_DESC || 'Resmi Açıklama',
+    active: process.env.NOTION_FIELD_ACTIVE || 'Aktif'
   };
 
-  // Notion DB'yi sorgula: Status = Approved AND Approved Date >= 7 gün önce
+  // Filtre: Aktif=true AND son 7 gün içinde oluşturulmuş
   const response = await notion.databases.query({
     database_id: process.env.NOTION_DATABASE_ID,
     filter: {
       and: [
-        { property: F.status, select: { equals: F.approvedValue } },
-        { property: F.approvedDate, date: { on_or_after: sevenDaysAgoISO } }
+        { property: F.active, checkbox: { equals: true } },
+        { timestamp: 'created_time', created_time: { on_or_after: sevenDaysAgo.toISOString() } }
       ]
     },
-    sorts: [{ property: F.approvedDate, direction: 'descending' }]
+    sorts: [{ timestamp: 'created_time', direction: 'descending' }]
   });
 
+  // Bölüm (relation) için related page'lerin başlığını çekecek yardımcı
+  const relationTitleCache = {};
+  async function resolveRelationTitles(pageIds) {
+    if (!pageIds || pageIds.length === 0) return '';
+    const titles = [];
+    for (const id of pageIds) {
+      if (relationTitleCache[id]) { titles.push(relationTitleCache[id]); continue; }
+      try {
+        const page = await notion.pages.retrieve({ page_id: id });
+        const titleProp = Object.values(page.properties).find(p => p.type === 'title');
+        const title = titleProp ? titleProp.title.map(t => t.plain_text).join('') : '';
+        relationTitleCache[id] = title;
+        titles.push(title);
+      } catch (e) {
+        // bağlantı çözümlenemezse atla
+      }
+    }
+    return titles.join(', ');
+  }
+
   // Notion sonucunu temiz formata çevir
-  const tools = response.results.map(page => {
+  const getText = (prop) => {
+    if (!prop) return '';
+    if (prop.title) return prop.title.map(t => t.plain_text).join('');
+    if (prop.rich_text) return prop.rich_text.map(t => t.plain_text).join('');
+    return '';
+  };
+
+  const tools = [];
+  for (const page of response.results) {
     const props = page.properties;
-    const getText = (prop) => {
-      if (!prop) return '';
-      if (prop.title) return prop.title.map(t => t.plain_text).join('');
-      if (prop.rich_text) return prop.rich_text.map(t => t.plain_text).join('');
-      return '';
-    };
-    return {
-      name: getText(props[F.name]),
-      url: props[F.url] && props[F.url].url ? props[F.url].url : '',
-      category: props[F.category] && props[F.category].select ? props[F.category].select.name : '',
+    const name = getText(props[F.name]);
+    const url = props[F.url] && props[F.url].url ? props[F.url].url : '';
+    if (!name || !url) continue;
+
+    // Açıklama: önce Kısa Açıklama, yoksa Resmi Açıklama
+    let description = getText(props[F.shortDesc]) || getText(props[F.officialDesc]) || '';
+
+    // Bölüm relation'ını çöz
+    let category = '';
+    if (props[F.category] && props[F.category].relation) {
+      const pageIds = props[F.category].relation.map(r => r.id);
+      category = await resolveRelationTitles(pageIds);
+    } else if (props[F.category] && props[F.category].select) {
+      category = props[F.category].select.name;
+    }
+
+    // Linkin başına https:// yoksa ekle (Notion bazen kısa kaydeder)
+    let finalUrl = url;
+    if (!/^https?:\/\//i.test(finalUrl)) {
+      finalUrl = 'https://' + finalUrl.replace(/^\/+/, '');
+    }
+
+    tools.push({
+      name,
+      url: finalUrl,
+      category,
       tags: props[F.tags] && props[F.tags].multi_select ? props[F.tags].multi_select.map(t => t.name) : [],
-      description: getText(props[F.description]),
-      addedDate: props[F.approvedDate] && props[F.approvedDate].date ? props[F.approvedDate].date.start : null
-    };
-  }).filter(t => t.name && t.url);
+      description,
+      addedDate: page.created_time
+    });
+  }
 
   return tools;
 }
