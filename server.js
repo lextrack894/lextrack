@@ -169,13 +169,202 @@ app.post('/api/verify', async (req, res) => {
     const { email, token } = req.body;
     const user = await User.findOne({ email, verificationToken: token });
     if (!user) return res.status(400).json({ message: 'Geçersiz veya süresi dolmuş doğrulama.' });
-    
+
     user.verified = true;
     user.verificationToken = undefined;
     await user.save();
     res.status(200).json({ message: 'Hesap doğrulandı.', user: { id: user._id, name: user.name, email: user.email } });
   } catch (error) {
     res.status(500).json({ message: 'Doğrulama hatası.' });
+  }
+});
+
+// ============ HAFTALIK YENİ ARAÇ BİLDİRİM MAİLİ (Vercel Cron) ============
+// Notion database'inden onaylı araçları çeker, son 7 gün içinde eklenmiş olanları
+// tüm doğrulanmış kullanıcılara mailler.
+// Vercel cron tetikler: vercel.json içinde "schedule": "0 9 * * 1" (her Pazartesi 09:00 UTC)
+
+// Notion'dan veri çek
+async function fetchToolsFromNotion() {
+  if (!process.env.NOTION_TOKEN || !process.env.NOTION_DATABASE_ID) {
+    throw new Error('NOTION_TOKEN ve NOTION_DATABASE_ID env değişkenleri gerekli.');
+  }
+  const { Client } = require('@notionhq/client');
+  const notion = new Client({ auth: process.env.NOTION_TOKEN });
+
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const sevenDaysAgoISO = sevenDaysAgo.toISOString().split('T')[0]; // YYYY-MM-DD
+
+  // Notion field isimleri — Notion DB'nde farklıysa env'den özelleştirilebilir
+  const F = {
+    name: process.env.NOTION_FIELD_NAME || 'Name',
+    url: process.env.NOTION_FIELD_URL || 'URL',
+    category: process.env.NOTION_FIELD_CATEGORY || 'Category',
+    tags: process.env.NOTION_FIELD_TAGS || 'Tags',
+    description: process.env.NOTION_FIELD_DESCRIPTION || 'Description',
+    status: process.env.NOTION_FIELD_STATUS || 'Status',
+    approvedDate: process.env.NOTION_FIELD_APPROVED_DATE || 'Approved Date',
+    approvedValue: process.env.NOTION_STATUS_APPROVED || 'Approved'
+  };
+
+  // Notion DB'yi sorgula: Status = Approved AND Approved Date >= 7 gün önce
+  const response = await notion.databases.query({
+    database_id: process.env.NOTION_DATABASE_ID,
+    filter: {
+      and: [
+        { property: F.status, select: { equals: F.approvedValue } },
+        { property: F.approvedDate, date: { on_or_after: sevenDaysAgoISO } }
+      ]
+    },
+    sorts: [{ property: F.approvedDate, direction: 'descending' }]
+  });
+
+  // Notion sonucunu temiz formata çevir
+  const tools = response.results.map(page => {
+    const props = page.properties;
+    const getText = (prop) => {
+      if (!prop) return '';
+      if (prop.title) return prop.title.map(t => t.plain_text).join('');
+      if (prop.rich_text) return prop.rich_text.map(t => t.plain_text).join('');
+      return '';
+    };
+    return {
+      name: getText(props[F.name]),
+      url: props[F.url] && props[F.url].url ? props[F.url].url : '',
+      category: props[F.category] && props[F.category].select ? props[F.category].select.name : '',
+      tags: props[F.tags] && props[F.tags].multi_select ? props[F.tags].multi_select.map(t => t.name) : [],
+      description: getText(props[F.description]),
+      addedDate: props[F.approvedDate] && props[F.approvedDate].date ? props[F.approvedDate].date.start : null
+    };
+  }).filter(t => t.name && t.url);
+
+  return tools;
+}
+
+async function sendWeeklyNewsletter() {
+  let recent = [];
+  let source = 'notion';
+
+  // Önce Notion'dan dene
+  try {
+    recent = await fetchToolsFromNotion();
+  } catch (notionErr) {
+    console.warn('Notion entegrasyonu kullanılamadı, fallback JSON deneniyor:', notionErr.message);
+    source = 'fallback-json';
+    // Fallback: data/newTools.json
+    const fs = require('fs');
+    const path = require('path');
+    const dataPath = path.join(__dirname, 'data', 'newTools.json');
+    if (fs.existsSync(dataPath)) {
+      const data = JSON.parse(fs.readFileSync(dataPath, 'utf-8'));
+      const all = data.weeklyAdditions || [];
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      recent = all.filter(t => t.addedDate && new Date(t.addedDate) >= sevenDaysAgo);
+    } else {
+      return { ok: false, message: 'Notion bağlanamadı ve fallback JSON da yok: ' + notionErr.message, sent: 0 };
+    }
+  }
+
+  if (recent.length === 0) {
+    return { ok: true, message: 'Bu hafta yeni eklenen araç yok, mail gönderilmedi.', sent: 0, total: 0 };
+  }
+
+  // Kullanıcıları çek (sadece doğrulanmış olanlar)
+  const users = await User.find({ verified: true }).lean();
+  if (!users.length) {
+    return { ok: true, message: 'Doğrulanmış kullanıcı yok.', sent: 0, total: 0 };
+  }
+
+  // HTML mail içeriği
+  const toolsHtml = recent.map(t => `
+    <li style="padding: 14px 0; border-bottom: 1px solid #e2dfd6;">
+      <div style="font-family: Georgia, serif; font-size: 16px; font-weight: 500; color: #15171a; margin-bottom: 4px;">
+        <a href="${t.url}" style="color: #3d5f4c; text-decoration: none;">${t.name}</a>
+      </div>
+      <div style="font-size: 13px; color: #4d4f4a; line-height: 1.5; margin-bottom: 6px;">
+        ${t.description || ''}
+      </div>
+      <div style="font-size: 11px; color: #82847d; letter-spacing: .08em; text-transform: uppercase;">
+        ${t.category || ''}${t.tags && t.tags.length ? ' · ' + t.tags.join(' · ') : ''}
+      </div>
+    </li>
+  `).join('');
+
+  const siteUrl = `https://${process.env.VERCEL_URL || 'lextrack-ufrp.vercel.app'}`;
+  const htmlBody = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, sans-serif; max-width: 600px; margin: 0 auto; background: #efece2; padding: 32px 24px;">
+      <div style="background: #1a1d1b; color: #ebe8de; padding: 24px; border-bottom: 2px solid #3d5f4c;">
+        <h1 style="margin: 0; font-family: Georgia, serif; font-weight: 500; font-size: 22px;">LexTrack</h1>
+        <div style="font-size: 11px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; margin-top: 4px;">Haftalık Bülten</div>
+      </div>
+      <div style="background: #faf8f1; padding: 28px 24px;">
+        <h2 style="font-family: Georgia, serif; font-weight: 500; font-size: 22px; color: #15171a; margin: 0 0 8px; letter-spacing: -.01em;">
+          Bu hafta yeni eklenen ${recent.length} legaltech
+        </h2>
+        <p style="color: #4d4f4a; font-size: 14px; line-height: 1.6; margin: 0 0 24px;">
+          LexTrack'e bu hafta eklenen araçların özetini sunuyoruz. Detaylar için her aracın adına tıklayabilirsin.
+        </p>
+        <ul style="list-style: none; padding: 0; margin: 0;">${toolsHtml}</ul>
+        <div style="margin-top: 28px; text-align: center;">
+          <a href="${siteUrl}" style="display: inline-block; background: #3d5f4c; color: #f5f3eb; text-decoration: none; padding: 12px 24px; border-radius: 4px; font-size: 14px; font-weight: 500;">Tüm Araçları Gör →</a>
+        </div>
+      </div>
+      <div style="background: #1a1d1b; color: #9c9d95; padding: 16px 24px; font-size: 11px; text-align: center; border-top: 2px solid #3d5f4c;">
+        Bu mail LexTrack kayıtlı kullanıcılarına otomatik gönderilmektedir.<br>
+        <strong style="color: #ebe8de; font-family: Georgia, serif; font-style: italic; font-weight: 500;">LexTrack</strong> · Legaltech Keşif Rehberi · 2026
+      </div>
+    </div>
+  `;
+
+  let sent = 0;
+  const errors = [];
+  for (const user of users) {
+    try {
+      await transporter.sendMail({
+        from: `"LexTrack" <${process.env.EMAIL_USER}>`,
+        to: user.email,
+        subject: `LexTrack — Bu hafta ${recent.length} yeni legaltech eklendi`,
+        html: htmlBody
+      });
+      sent++;
+    } catch (e) {
+      console.error('Mail gönderim hatası:', user.email, e.message);
+      errors.push({ email: user.email, error: e.message });
+    }
+  }
+  return { ok: true, sent, total: users.length, tools: recent.length, source, errors };
+}
+
+// GET endpoint — Vercel Cron bunu tetikler
+app.get('/api/cron/weekly-newsletter', async (req, res) => {
+  // Vercel Cron'dan gelen istekleri doğrula (CRON_SECRET varsa kontrol et)
+  const authHeader = req.headers['authorization'] || '';
+  if (process.env.CRON_SECRET) {
+    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+  }
+  try {
+    const result = await sendWeeklyNewsletter();
+    res.status(200).json(result);
+  } catch (e) {
+    console.error('Newsletter error:', e);
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// POST endpoint — manuel test için (sahibinin kendi test edebilmesi için)
+app.post('/api/test-newsletter', async (req, res) => {
+  const { secret } = req.body || {};
+  // ADMIN_SECRET env değişkeni varsa onunla doğrula
+  if (process.env.ADMIN_SECRET && secret !== process.env.ADMIN_SECRET) {
+    return res.status(401).json({ message: 'Yanlış secret' });
+  }
+  try {
+    const result = await sendWeeklyNewsletter();
+    res.status(200).json(result);
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
   }
 });
 
