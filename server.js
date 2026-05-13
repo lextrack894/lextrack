@@ -312,7 +312,7 @@ async function sendWeeklyNewsletter() {
   }
 
   if (recent.length === 0) {
-    return { ok: true, message: 'Bu hafta yeni eklenen araç yok, mail gönderilmedi.', sent: 0, total: 0 };
+    return { ok: true, message: 'Bu hafta yeni eklenen araç yok, mail gönderilmedi.', sent: 0, total: 0, source };
   }
 
   // Kullanıcıları çek (sadece doğrulanmış olanlar)
@@ -395,6 +395,64 @@ app.get('/api/cron/weekly-newsletter', async (req, res) => {
     res.status(200).json(result);
   } catch (e) {
     console.error('Newsletter error:', e);
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// DEBUG endpoint — Notion'dan ne geliyor görmek için (geçici, sonra silinebilir)
+app.get('/api/cron/debug-notion', async (req, res) => {
+  try {
+    const diagnostics = {
+      hasToken: !!process.env.NOTION_TOKEN,
+      hasDatabaseId: !!process.env.NOTION_DATABASE_ID,
+      databaseIdPreview: process.env.NOTION_DATABASE_ID ? process.env.NOTION_DATABASE_ID.slice(0, 8) + '...' : null,
+      timestamp: new Date().toISOString()
+    };
+
+    if (!process.env.NOTION_TOKEN || !process.env.NOTION_DATABASE_ID) {
+      return res.status(200).json({ ok: false, error: 'Token veya Database ID eksik', diagnostics });
+    }
+
+    const { Client } = require('@notionhq/client');
+    const notion = new Client({ auth: process.env.NOTION_TOKEN });
+
+    // Önce hiç filtre olmadan ilk 5 kaydı çek — database'e erişim var mı?
+    try {
+      const allResponse = await notion.databases.query({
+        database_id: process.env.NOTION_DATABASE_ID,
+        page_size: 5
+      });
+      diagnostics.totalAccessible = allResponse.results.length;
+      diagnostics.firstFewTitles = allResponse.results.map(p => {
+        const titleProp = Object.values(p.properties).find(prop => prop.type === 'title');
+        return {
+          title: titleProp ? titleProp.title.map(t => t.plain_text).join('') : '(başlıksız)',
+          createdTime: p.created_time,
+          propertyNames: Object.keys(p.properties)
+        };
+      });
+    } catch (e) {
+      diagnostics.accessError = e.message;
+      return res.status(200).json({ ok: false, error: 'Database erişimi başarısız', diagnostics });
+    }
+
+    // Şimdi gerçek filtreyi dene
+    try {
+      const tools = await fetchToolsFromNotion();
+      diagnostics.filteredTools = tools.map(t => ({
+        name: t.name,
+        url: t.url,
+        category: t.category,
+        tags: t.tags,
+        addedDate: t.addedDate
+      }));
+      diagnostics.filteredCount = tools.length;
+    } catch (e) {
+      diagnostics.filterError = e.message;
+    }
+
+    return res.status(200).json({ ok: true, diagnostics });
+  } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
 });
